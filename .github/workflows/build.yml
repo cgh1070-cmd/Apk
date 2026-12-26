@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ReceiptLedger_v1.1_APK_Build.zip
+      - .github/workflows/build.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,8 +24,20 @@ jobs:
           java-version: '17'
       - name: Regression tests
         run: sh project/tests/run_tests.sh
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Use runner Android SDK and install missing components
+        shell: bash
+        run: |
+          test -n "$ANDROID_HOME"
+          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
